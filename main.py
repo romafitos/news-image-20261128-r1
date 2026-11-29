@@ -1,35 +1,47 @@
-"""Copy the bundled front page to the grader output.
+"""Write the Saturday 28 November 2026 front page to the grader output.
 
-The entry image sits beside this file as entry.png. This program writes it
-to /output/entry.png, or to MAKEFUN_OUTPUT_DIR/entry.png for a local run.
-Standard library only: no network, no randomness, fully deterministic.
+The finished picture ships next to this script as entry.png. Running the
+script copies it to /output/entry.png (or MAKEFUN_OUTPUT_DIR/entry.png).
+Only the Python standard library is used.
 """
 import os
 import shutil
-import struct
+import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-OUT = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+PAGE = Path(__file__).resolve().parent / "entry.png"
+
+
+LIMIT_BYTES = 1048576
+LIMIT_SIDE = 1024
+
+
+def check_page(path):
+    """Refuse anything that is not a PNG within the size caps."""
+    with open(path, "rb") as fh:
+        head = fh.read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        raise SystemExit("entry.png is not a PNG")
+    width = int.from_bytes(head[16:20], "big")
+    height = int.from_bytes(head[20:24], "big")
+    if width > LIMIT_SIDE or height > LIMIT_SIDE:
+        raise SystemExit(f"entry.png is {width}x{height}, above {LIMIT_SIDE}")
+    if path.stat().st_size > LIMIT_BYTES:
+        raise SystemExit("entry.png is above 1 MiB")
+
+
+def target_dir():
+    return Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
 
 
 def main():
-    src = HERE / "entry.png"
-    with open(src, "rb") as f:
-        head = f.read(24)
-    if head[:8] != b"\x89PNG\r\n\x1a\n":
-        raise SystemExit("entry.png is not a PNG file")
-    width, height = struct.unpack(">II", head[16:24])
-    if width > 1024 or height > 1024:
-        raise SystemExit(f"entry.png is {width}x{height}, over the 1024 cap")
-    dst = OUT / "entry.png"
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src, dst)
-    size = dst.stat().st_size
-    if size > 1048576:
-        raise SystemExit(f"entry.png is {size} bytes, over the 1 MiB cap")
-    print(f"wrote {dst} ({size} bytes)")
+    check_page(PAGE)
+    out = target_dir() / "entry.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(PAGE, out)
+    print("front page written to", out)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
